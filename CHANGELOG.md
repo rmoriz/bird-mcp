@@ -67,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged.
 
 ### Fixed
+- The OpenCode lab container no longer receives empty provider API key
+  variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`,
+  `OPENCODE_API_KEY`, `OPENCODE_GO_API_KEY`) when the host sets none. Unset
+  keys are now omitted instead of passed as `""`, so OpenCode cannot store an
+  empty credential in the container's data volume.
 - Retry `exec` on `ETXTBSY`, which Linux returns when a just-written script is
   still open for writing in a forked child (hit by the transport tests in CI).
 - `bird_routes` treats `Network not found` for a specific prefix as an empty

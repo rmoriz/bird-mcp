@@ -35,7 +35,7 @@ deletes it.
 Pick one:
 
 ```sh
-# 1. API key: put OPENCODE_API_KEY=... into tests/compose/.env
+# 1. API key: uncomment and fill in OPENCODE_API_KEY=... in .env
 cp .env.example .env && $EDITOR .env
 
 # 2. Extract the host's OpenCode Go key into .env and recreate the container
@@ -50,6 +50,13 @@ opencode`); option 2 does that itself. `opencode auth list` inside the container
 should list OpenCode Go. Option 3 shares the SQLite database with the host: do
 not run host OpenCode and the container at the same time, and expect the
 (large) database to be accessed through the mount.
+
+Provider variables are passed into the container only when they are set in the
+host shell or `.env`; an unset variable is not forwarded. Leave unused keys out
+(commented) rather than setting them to an empty value: a present but empty key
+still reaches OpenCode as a credential. With no provider variables at all, the
+container starts without keys and does not replace the login stored in
+`/root/.local/share/opencode` (the `opencode_auth` volume).
 
 ### Container tooling
 
