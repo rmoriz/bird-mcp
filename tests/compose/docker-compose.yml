@@ -39,7 +39,7 @@ x-lab-hosts: &lab-hosts
 
 x-bird: &bird
   image: bird-mcp-lab-bird:3.4.0
-  entrypoint: ["/bin/sh", "-c"]
+  entrypoint: ["/usr/local/bin/router-entrypoint.sh"]
   build:
     context: ../..
     dockerfile: tests/compose/bird.Dockerfile
@@ -77,20 +77,28 @@ services:
         ipv4_address: 10.99.0.53
     restart: unless-stopped
 
-  # Creates the writable include files the routers and the agent share.
+  # Creates the writable include files the routers and the agent share, and the
+  # ssh keypair bird-mcp uses to reach every router.
   init:
     image: alpine:3.20
     container_name: birdlab-init
     volumes:
       - ./state:/state
+      - ssh_keys:/keys
     command:
       - sh
       - -c
       - |
+        set -eu
         for i in 1 2 3 4 5; do
           mkdir -p /state/r$$i
           [ -f /state/r$$i/bird-mcp.conf ] || : > /state/r$$i/bird-mcp.conf
         done
+        apk add --no-cache openssh-client >/dev/null
+        if [ ! -f /keys/id_ed25519 ]; then
+          ssh-keygen -t ed25519 -N '' -C bird-mcp-lab -f /keys/id_ed25519 >/dev/null
+        fi
+        chmod 600 /keys/id_ed25519
 
   # Five routers, one per AS. Ring topology:
   #   r1 - r2 - r3 - r4 - r5 - r1
@@ -98,11 +106,11 @@ services:
     <<: *bird
     container_name: birdlab-r1
     hostname: r1
-    command: ["ip route del default 2>/dev/null; exec bird -f -c /etc/bird/r1.conf -s /run/bird/bird.ctl"]
+    command: ["-f", "-c", "/etc/bird/r1.conf", "-s", "/run/bird/bird.ctl"]
     volumes:
       - ./configs/r1.conf:/etc/bird/r1.conf:ro
       - ./state/r1:/etc/bird/state
-      - ctl_r1:/run/bird
+      - ssh_keys:/keys:ro
     networks:
       link12:
         ipv4_address: 10.0.12.2
@@ -116,11 +124,11 @@ services:
     <<: *bird
     container_name: birdlab-r2
     hostname: r2
-    command: ["ip route del default 2>/dev/null; exec bird -f -c /etc/bird/r2.conf -s /run/bird/bird.ctl"]
+    command: ["-f", "-c", "/etc/bird/r2.conf", "-s", "/run/bird/bird.ctl"]
     volumes:
       - ./configs/r2.conf:/etc/bird/r2.conf:ro
       - ./state/r2:/etc/bird/state
-      - ctl_r2:/run/bird
+      - ssh_keys:/keys:ro
     networks:
       link12:
         ipv4_address: 10.0.12.3
@@ -134,11 +142,11 @@ services:
     <<: *bird
     container_name: birdlab-r3
     hostname: r3
-    command: ["ip route del default 2>/dev/null; exec bird -f -c /etc/bird/r3.conf -s /run/bird/bird.ctl"]
+    command: ["-f", "-c", "/etc/bird/r3.conf", "-s", "/run/bird/bird.ctl"]
     volumes:
       - ./configs/r3.conf:/etc/bird/r3.conf:ro
       - ./state/r3:/etc/bird/state
-      - ctl_r3:/run/bird
+      - ssh_keys:/keys:ro
     networks:
       link23:
         ipv4_address: 10.0.23.3
@@ -152,11 +160,11 @@ services:
     <<: *bird
     container_name: birdlab-r4
     hostname: r4
-    command: ["ip route del default 2>/dev/null; exec bird -f -c /etc/bird/r4.conf -s /run/bird/bird.ctl"]
+    command: ["-f", "-c", "/etc/bird/r4.conf", "-s", "/run/bird/bird.ctl"]
     volumes:
       - ./configs/r4.conf:/etc/bird/r4.conf:ro
       - ./state/r4:/etc/bird/state
-      - ctl_r4:/run/bird
+      - ssh_keys:/keys:ro
     networks:
       link34:
         ipv4_address: 10.0.34.3
@@ -170,11 +178,11 @@ services:
     <<: *bird
     container_name: birdlab-r5
     hostname: r5
-    command: ["ip route del default 2>/dev/null; exec bird -f -c /etc/bird/r5.conf -s /run/bird/bird.ctl"]
+    command: ["-f", "-c", "/etc/bird/r5.conf", "-s", "/run/bird/bird.ctl"]
     volumes:
       - ./configs/r5.conf:/etc/bird/r5.conf:ro
       - ./state/r5:/etc/bird/state
-      - ctl_r5:/run/bird
+      - ssh_keys:/keys:ro
     networks:
       link45:
         ipv4_address: 10.0.45.3
@@ -325,13 +333,7 @@ services:
       OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
       OPENCODE_GO_API_KEY: ${OPENCODE_GO_API_KEY:-}
     volumes:
-      - ctl_r1:/run/bird/r1
-      - ctl_r2:/run/bird/r2
-      - ctl_r3:/run/bird/r3
-      - ctl_r4:/run/bird/r4
-      - ctl_r5:/run/bird/r5
-      - ./state:/state
-      - ./configs:/configs:ro
+      - ssh_keys:/keys:ro
       - ../../bird/doc:/opt/bird/doc:ro
       - ./agent/routers.toml:/opt/bird-mcp/routers.toml:ro
       - ./agent/opencode.json:/root/.config/opencode/opencode.json:ro
@@ -387,9 +389,5 @@ networks:
         - subnet: 10.10.5.0/24
 
 volumes:
-  ctl_r1:
-  ctl_r2:
-  ctl_r3:
-  ctl_r4:
-  ctl_r5:
+  ssh_keys:
   opencode_auth:

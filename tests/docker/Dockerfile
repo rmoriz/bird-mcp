@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS build
+FROM debian:trixie-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential autoconf autoconf-archive flex bison \
     libreadline-dev libncurses-dev pkg-config ca-certificates \
@@ -11,7 +11,7 @@ RUN autoreconf -i \
     && make -j"$(nproc)" \
     && make install DESTDIR=/out
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreadline8 iproute2 iputils-ping tini \
     && rm -rf /var/lib/apt/lists/*

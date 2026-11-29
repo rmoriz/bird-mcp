@@ -1,8 +1,8 @@
 # Five-AS BIRD lab with traffic and an OpenCode MCP client
 
-The point of this setup is the `opencode` container: it has `birdc`, `bird-mcp`
-and OpenCode, and reaches **all five routers** through one MCP server. The
-routers, hosts and traffic generator exist so the agent has something real to
+The point of this setup is the `opencode` container: it has `bird-mcp`, an ssh
+client and OpenCode, and reaches **all five routers** through one MCP server.
+The routers, hosts and traffic generator exist so the agent has something real to
 inspect and change.
 
 ## Quick start
@@ -53,7 +53,7 @@ not run host OpenCode and the container at the same time, and expect the
 
 ### Container tooling
 
-Besides `birdc`, `bird-mcp` and `opencode`, the agent image carries a network
+Besides `bird-mcp` and `opencode`, the agent image carries `ssh` and a network
 toolbox: `mtr`, `traceroute`, `tracepath`, `ping`, `fping`, `arping`, `dig`,
 `nc`, `socat`, `tcpdump`, `iperf3`, `ethtool` and `whois`.
 
@@ -164,16 +164,40 @@ Docker's internal resolver names the first hop after the container
 ### MCP wiring
 
 One MCP server (`bird`) exposes all five routers through the `router` argument.
+The agent container is a remote operator: it carries no BIRD binary and no copy
+of the routers' configuration files. With `transport = "ssh"` every call becomes
+`ssh birdmcp@rN -- /usr/local/bin/birdc -s /run/bird/bird.ctl "…"`, so the
+command runs inside the router container next to the daemon. File reads and
+writes (`bird_config_read`, `bird_routes_edit`) go over the same ssh connection.
+
+The login user is `birdmcp`, never root. BIRD keeps running as root (kernel
+protocol, root-owned control socket), so `/usr/local/bin/birdc` is a wrapper that
+execs `sudo -n /usr/local/sbin/birdc`; `/etc/sudoers.d/bird-mcp` allows exactly
+that one binary and nothing else. The managed include directory
+`/etc/bird/state` is `root:birdmcp 2775`, which is enough for the atomic
+temp-file-and-rename write, while the config files stay root-owned and only
+readable.
+
+Each router runs `sshd` with `PermitRootLogin no`, `PasswordAuthentication no`
+and `AllowUsers birdmcp`, and trusts a single keypair: the `init` service
+generates it into the `ssh_keys` volume, routers install the public half as
+`~birdmcp/.ssh/authorized_keys`, and the agent mounts the volume read-only and
+writes `/root/.ssh/config` on start. The key never lands in the repository.
+
+Every path in `agent/routers.toml` is the path inside the router container.
 Every router is write-enabled and already includes the file that
 `bird_routes_edit` manages:
 
-| MCP router | AS | BIRD include | routes_file seen by the agent |
-| --- | --- | --- | --- |
-| `r1` | 64512 | `/etc/bird/state/bird-mcp.conf` | `/state/r1/bird-mcp.conf` |
-| `r2` | 64513 | `/etc/bird/state/bird-mcp.conf` | `/state/r2/bird-mcp.conf` |
-| `r3` | 64514 | `/etc/bird/state/bird-mcp.conf` | `/state/r3/bird-mcp.conf` |
-| `r4` | 64515 | `/etc/bird/state/bird-mcp.conf` | `/state/r4/bird-mcp.conf` |
-| `r5` | 64516 | `/etc/bird/state/bird-mcp.conf` | `/state/r5/bird-mcp.conf` |
+| MCP router | AS | ssh target | config_file | routes_file |
+| --- | --- | --- | --- | --- |
+| `r1` | 64512 | `birdmcp@r1` | `/etc/bird/r1.conf` | `/etc/bird/state/bird-mcp.conf` |
+| `r2` | 64513 | `birdmcp@r2` | `/etc/bird/r2.conf` | `/etc/bird/state/bird-mcp.conf` |
+| `r3` | 64514 | `birdmcp@r3` | `/etc/bird/r3.conf` | `/etc/bird/state/bird-mcp.conf` |
+| `r4` | 64515 | `birdmcp@r4` | `/etc/bird/r4.conf` | `/etc/bird/state/bird-mcp.conf` |
+| `r5` | 64516 | `birdmcp@r5` | `/etc/bird/r5.conf` | `/etc/bird/state/bird-mcp.conf` |
+
+`/etc/bird/state` is the bind mount from `./state/rN` on the host, so managed
+routes survive a `docker compose down` until you delete `state/`.
 
 Add and remove were exercised on each of the five routers.
 
@@ -243,7 +267,7 @@ Only needed for debugging the lab itself.
 
 ```sh
 docker compose exec opencode bird-mcp --check
-docker compose exec opencode birdc -s /run/bird/r3/bird.ctl show protocols
+docker compose exec opencode ssh r3 birdc -s /run/bird/bird.ctl show protocols
 docker compose exec h1 curl -s http://10.10.5.3/
 ```
 
@@ -251,14 +275,17 @@ docker compose exec h1 curl -s http://10.10.5.3/
 
 ```sh
 docker compose down          # keeps the opencode_auth volume with your logins
-# docker compose down -v    # also deletes OpenCode credentials and socket volumes
+# docker compose down -v    # also deletes OpenCode credentials and the ssh key
 rm -rf state
 ```
 
 ## Notes
 
-- Lab, not a deployment guide: all routers are write-enabled, routes are not
-  filtered, and the agent container shares the control sockets.
+- Lab, not a deployment guide: all routers are write-enabled and the agent
+  reaches every router over ssh as `birdmcp`; only `birdc` is allowed through
+  passwordless sudo.
+- Routers run `sshd` with host keys baked into the image; the agent accepts them
+  on first contact (`StrictHostKeyChecking accept-new`).
 - Routers need `NET_ADMIN` for the kernel protocol and forwarding; hosts need it
   to point their default route at the router.
 - The BIRD checkout in `../../bird` (branch `v3.4`) is required for the builds.

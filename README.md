@@ -316,7 +316,7 @@ docker compose exec -it opencode opencode
 
 See `tests/compose/README.md` for the topology, the blackhole exercise and the
 caveats. Nothing in this lab is production-safe: every router is write-enabled
-and the agent container shares the control sockets.
+and the agent logs in as an unprivileged user that may run `birdc` via sudo.
 
 ## Security notes
 
