@@ -288,4 +288,6 @@ rm -rf state
   on first contact (`StrictHostKeyChecking accept-new`).
 - Routers need `NET_ADMIN` for the kernel protocol and forwarding; hosts need it
   to point their default route at the router.
-- The BIRD checkout in `../../bird` (branch `v3.4`) is required for the builds.
+- No BIRD checkout is needed: the router image uses `../../bird` when it exists
+  and otherwise clones the pinned upstream tag `v3.4.0` during the build. Set
+  `BIRD_REF` (in `.env` or the environment) to build another tag.

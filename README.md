@@ -309,7 +309,9 @@ cargo test --test live_docker -- --ignored
 `tests/compose/` is a manual test environment: five BIRD routers (one per AS) in
 a ring, a customer host per AS, a traffic generator (ping, HTTP, iperf3) and a
 Debian container running OpenCode with BIRD-MCP configured against all five
-routers. It needs the `bird/` checkout and Docker Compose:
+routers. It needs Docker Compose; a local `bird/` checkout is used when present,
+otherwise the build fetches the pinned BIRD `v3.4.0` tag (`BIRD_REF` overrides
+it):
 
 ```sh
 cd tests/compose

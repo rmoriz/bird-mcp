@@ -43,6 +43,9 @@ x-bird: &bird
   build:
     context: ../..
     dockerfile: tests/compose/bird.Dockerfile
+    args:
+      # Upstream tag used when ../../bird is not checked out.
+      BIRD_REF: ${BIRD_REF:-v3.4.0}
   cap_add:
     - NET_ADMIN
   sysctls:

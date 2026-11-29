@@ -12,7 +12,8 @@ managed static routes) are gated per router.
 - Rust 2024, MSRV 1.88, pinned toolchain in `rust-toolchain.toml` (1.100.0).
 - `./bird` is an upstream BIRD checkout (gitignored, branch `v3.4`, tag
   `v3.4.0`). It is used for documentation search and to build the test lab; the
-  crate does not link against it.
+  crate does not link against it. The compose lab falls back to cloning the tag
+  when the directory is absent (marker: `bird.gitkeep`).
 - Single binary: `src/main.rs`, all logic in the `bird_mcp` library.
 
 ## Commands

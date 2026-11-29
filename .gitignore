@@ -1,5 +1,7 @@
 /target
-# Upstream BIRD checkout used as documentation source. Not part of this crate.
+# Upstream BIRD checkout used as documentation source and to build the labs.
+# Not part of this crate; bird.gitkeep marks the compose build context so a
+# fresh clone builds without a checkout.
 /bird
 .DS_Store
 *.swp

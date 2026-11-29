@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   create fixed releases with generated notes.
 
 ### Changed
+- The compose lab builds BIRD from a local `bird/` checkout when one exists and
+  otherwise clones the pinned upstream tag (`BIRD_REF`, default `v3.4.0`) during
+  the build. A fresh clone can run `docker compose up` without preparing the
+  gitignored checkout.
 - The lab's Debian images build on Debian 13 (trixie): `debian:trixie-slim` and
   `rust:1.100-trixie`. The Alpine services (init, DNS, tools, WHOIS) are
   unchanged.
