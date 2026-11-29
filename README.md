@@ -19,8 +19,12 @@ or over ssh to the router.
 > watching the traffic stop.
 
 <p align="center">
-  <img src="docs/example.jpg" width="900"
-       alt="OpenCode session against the five-router lab: 5/5 daemons up, 10/10 BGP sessions established, best paths and alternative paths per prefix">
+  <a href="docs/mcp1.jpg"><img src="docs/mcp1.jpg" width="280"
+       alt="OpenCode session listing 10/10 established BGP sessions across the five lab routers"></a>
+  <a href="docs/mcp2.jpg"><img src="docs/mcp2.jpg" width="280"
+       alt="ASCII diagram of the five-AS ring with link subnets and host addressing"></a>
+  <a href="docs/mcp3.jpg"><img src="docs/mcp3.jpg" width="280"
+       alt="Selected paths per router and prefix, with the backup paths explained"></a>
 </p>
 
 ## Tools
